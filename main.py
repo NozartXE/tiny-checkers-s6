@@ -99,8 +99,9 @@ def root(b,w,k,sc,sd,gi):
  if len(ms)==1:return ms[0][0]
  key=b|w<<32|k<<64|sd<<96;e=TT.get(key)
  ms=ord(ms,e[3] if e else None)
- bp=ms[0][0];m=100-(gi-1)//6*10
- for d,cp in((4,4),(6,10),(8,48),(10,150)):
+ bp=ms[0][0];m=100-(gi-1)//6*10;u=0
+ for d,cp in((4,4),(6,8),(8,16),(10,40)):
+  if d==10 and u>6000:break
   N[0]=0;N[1]=cp*10*m;N[2]=0;N[3]=N[1]*2//5;bv=-100000;bmp=bp
   try:
    for p,c in ms:
@@ -108,7 +109,7 @@ def root(b,w,k,sc,sd,gi):
     v=-srch(nb,nw,nk,ns,1-sd,d-1,-10**5,10**5,1)
     if v>bv:bv=v;bmp=p
   except Ab:break
-  bp=bmp
+  bp=bmp;u=N[0]
  return bp
 def post(p,b):
  try:
