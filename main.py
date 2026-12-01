@@ -100,8 +100,8 @@ def root(b,w,k,sc,sd,gi):
  key=b|w<<32|k<<64|sd<<96;e=TT.get(key)
  ms=ord(ms,e[3] if e else None)
  bp=ms[0][0];m=100-(gi-1)//6*10;u=0
- for d,cp in((4,4),(6,8),(8,16),(10,40)):
-  if d==10 and u>6000:break
+ for d,cp in((4,4),(6,10),(8,32),(10,80)):
+  if d==10 and u>10000:break
   N[0]=0;N[1]=cp*10*m;N[2]=0;N[3]=N[1]*2//5;bv=-100000;bmp=bp
   try:
    for p,c in ms:
