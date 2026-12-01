@@ -13,7 +13,7 @@ for s in range(32):
  SB[s]=tuple(a);SW[s]=tuple(b);SK[s]=tuple(c);JM[s]=tuple(j);AD[s]=d
 PM=[PM[s>>2] for s in range(32)]
 PK=[PK[s>>2]+CF[(s&3)*2+(s>>2&1)] for s in range(32)]
-N=[0,0];TT={}
+N=[0,0,0,0];TT={}
 Ab=Exception
 def nm(s):return"abcdefgh"[(s&3)*2+(s>>2&1)]+str(s//4+1)
 def parse(p):
@@ -27,22 +27,22 @@ def parse(p):
  return b,w,k,p[33]!='b'
 def ev0(b,w,k):
  s=0
- for bits,tb,sg in((b&~k,PM,1),(b&k,PK,1),(w&~k,PM,-1),(w&k,PK,-1)):
-  v=100 if tb is PM else 300;m=bits
+ for bits,tb,sg,v in((b&~k,PM,1,100),(b&k,PK,1,300),(w&~k,PM,-1,100),(w&k,PK,-1,300)):
+  m=bits
   while m:
    q=(m&-m).bit_length()-1;m&=m-1;s+=sg*(v+tb[q if sg>0 else 31-q])
  return s
 def jmps(b,w,k,sd,s,path,cm,out):
- foe=w if sd==0 else b;kg=(k>>s)&1;occ=b|w;f=0
+ foe=(w,b)[sd];kg=(k>>s)&1;occ=b|w;f=0
  if AD[s]&foe:
   for o,l in JM[s]:
    if((foe>>o)&1) and not((occ>>l)&1):
-    if not kg and((l<s)if sd==0 else(l>s)):continue
+    if not kg and(l-s)*(1-2*sd)<0:continue
     f=1;nb=b;nw=w;nk=k&~(1<<o)
-    if sd==0:nb^=(1<<s)|(1<<l);nw&=~(1<<o)
-    else:nw^=(1<<s)|(1<<l);nb&=~(1<<o)
-    if kg:nk^=(1<<s)|(1<<l)
-    if not kg and(l>=28 if sd==0 else l<4):out.append((path+(l,),cm|(1<<o)));continue
+    if sd==0:nb^=1<<s|1<<l;nw&=~(1<<o)
+    else:nw^=1<<s|1<<l;nb&=~(1<<o)
+    if kg:nk^=1<<s|1<<l
+    if not kg and(l>>2)==7-7*sd:out.append((path+(l,),cm|(1<<o)));continue
     jmps(nb,nw,nk,sd,l,path+(l,),cm|(1<<o),out)
  if not f and len(path)>1:out.append((path,cm))
 def gen(b,w,k,sd):
@@ -50,24 +50,24 @@ def gen(b,w,k,sd):
  while m:
   q=(m&-m).bit_length()-1;m&=m-1;jmps(b,w,k,sd,q,(q,),0,out)
  if out:return out
- st=SB if sd==0 else SW;r=[];m=own
+ st=(SB,SW)[sd];r=[];m=own
  while m:
   q=(m&-m).bit_length()-1;m&=m-1
   for t in(SK[q] if(k>>q)&1 else st[q]):
    if not((occ>>t)&1):r.append(((q,t),0))
  return r
 def apply(b,w,k,sc,sd,p,c):
- a=p[0];z=p[-1];o=b if sd==0 else w;f=w if sd==0 else b;x=31 if sd else 0
- wk=(k>>a)&1;cr=z>=28 if sd==0 else z<4
+ a=p[0];z=p[-1];o=(b,w)[sd];f=(w,b)[sd];x=31*sd
+ wk=(k>>a)&1;cr=(z>>2)==7-7*sd
  if wk:d=PK[z^x]-PK[a^x]
  elif cr:d=200+PK[z^x]-PM[a^x]
  else:d=PM[z^x]-PM[a^x]
- sc+=d if sd==0 else -d;m=c
+ sc+=d-d*2*sd;m=c
  while m:
   q=(m&-m).bit_length()-1;m&=m-1;qq=q^31^x
-  v=300+PK[qq] if(k>>q)&1 else 100+PM[qq];sc+=v if sd==0 else -v
- o^=(1<<a)|(1<<z);f&=~c;k&=~c
- if wk:k^=(1<<a)|(1<<z)
+  v=300+PK[qq] if(k>>q)&1 else 100+PM[qq];sc+=v-v*2*sd
+ o^=1<<a|1<<z;f&=~c;k&=~c
+ if wk:k^=1<<a|1<<z
  elif cr:k|=1<<z
  return(o,f,k,sc)if sd==0 else(f,o,k,sc)
 def ord(ms,bm):
@@ -77,51 +77,50 @@ def ord(ms,bm):
  return ms
 def srch(b,w,k,sc,sd,d,al,be,pl):
  N[0]+=1
- if N[0]>N[1]:raise Ab
- if d==0:return sc if sd==0 else -sc
+ if d<0:N[2]+=1
+ if N[0]>N[1]or N[2]>N[3]:raise Ab
  ms=gen(b,w,k,sd)
  if not ms:return -90000+pl
- key=b|(w<<32)|(k<<64)|(sd<<96);e=TT.get(key);bm=None
+ if d<=0 and not ms[0][1]:return sc*(1-2*sd)
+ key=b|w<<32|k<<64|sd<<96;e=TT.get(key);bm=None
  if e and e[0]>=d:
-  if e[1]==0 or(e[1]==1 and e[2]>=be)or(e[1]==2 and e[2]<=al):return e[2]
+  if e[1]==0 or e[1]==1 and e[2]>=be or e[1]==2 and e[2]<=al:return e[2]
   bm=e[3]
- ms=ord(ms,bm);ao=al;bv=-100000;bp=None
+ ms=ord(ms,bm);ao=al;bv=sc*(1-2*sd)if d<=0 else -100000;bp=None
  for p,c in ms:
   nb,nw,nk,ns=apply(b,w,k,sc,sd,p,c)
   v=-srch(nb,nw,nk,ns,1-sd,d-1,-be,-al,pl+1)
-  if v>bv:bv=v;bp=p
-  if bv>al:al=bv
+  if v>bv:bv=v;bp=p;al=max(al,v)
   if al>=be:break
  TT[key]=(d,0 if ao<bv<be else 1 if bv>=be else 2,bv,bp)
  return bv
 def root(b,w,k,sc,sd,gi):
  ms=gen(b,w,k,sd)
  if len(ms)==1:return ms[0][0]
- key=b|(w<<32)|(k<<64)|(sd<<96);e=TT.get(key)
+ key=b|w<<32|k<<64|sd<<96;e=TT.get(key)
  ms=ord(ms,e[3] if e else None)
  bp=ms[0][0];m=100-(gi-1)//6*10
  for d,cp in((4,4),(6,10),(8,48),(10,150)):
-  N[0]=0;N[1]=cp*10*m;bv=-100000;bmp=bp
+  N[0]=0;N[1]=cp*10*m;N[2]=0;N[3]=N[1]*2//5;bv=-100000;bmp=bp
   try:
    for p,c in ms:
     nb,nw,nk,ns=apply(b,w,k,sc,sd,p,c)
-    v=-srch(nb,nw,nk,ns,1-sd,d-1,-100000,100000,1)
+    v=-srch(nb,nw,nk,ns,1-sd,d-1,-10**5,10**5,1)
     if v>bv:bv=v;bmp=p
   except Ab:break
   bp=bmp
  return bp
-def post(p,body):
- r=u.Request(E+p,data=json.dumps(body).encode())
+def post(p,b):
  try:
-  with u.urlopen(r) as x:return json.load(x)
+  with u.urlopen(u.Request(E+p,data=json.dumps(b).encode()))as x:return json.load(x)
  except Exception:return{"status":"error"}
 def main():
  while True:
   g=post("/game",{})
-  if g.get("status")=="done":break
-  while g.get("status")=="your_move":
+  if g["status"]=="done":break
+  while g["status"]=="your_move":
    gn=g["game"];lm=g["legal_moves"]
    b,w,k,sd=parse(g["position"]);p=root(b,w,k,ev0(b,w,k),sd,gn)
    g=post("/move",{"game":gn,"move":"".join(nm(s) for s in p)})
-   if g.get("status")=="error":g=post("/move",{"game":gn,"move":lm[0]})
+   if g["status"]=="error":g=post("/move",{"game":gn,"move":lm[0]})
 main()
