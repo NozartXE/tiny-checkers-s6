@@ -7,17 +7,15 @@ for s in range(32):
  for dr,df in((1,-1),(1,1),(-1,-1),(-1,1)):
   r1=r+dr;f1=f+df
   if 0<=r1<8 and 0<=f1<8:
-   t=r1*4+(f1>>1);c.append(t);d|=1<<t
-   if dr>0:a.append(t)
-   else:b.append(t)
+   t=r1*4+(f1>>1);c.append(t);d|=1<<t;(a if dr>0 else b).append(t)
    r2=r+2*dr;f2=f+2*df
    if 0<=r2<8 and 0<=f2<8:j.append((t,r2*4+(f2>>1)))
  SB[s]=tuple(a);SW[s]=tuple(b);SK[s]=tuple(c);JM[s]=tuple(j);AD[s]=d
 PM=[PM[s>>2] for s in range(32)]
-PK=[PK[s>>2]+CF[(s&3)*2+((s>>2)&1)] for s in range(32)]
-N=[0];CAP=25000;DEP=9;TT={}
-class Ab(Exception):pass
-def nm(s):return"abcdefgh"[(s&3)*2+((s>>2)&1)]+str((s>>2)+1)
+PK=[PK[s>>2]+CF[(s&3)*2+(s>>2&1)] for s in range(32)]
+N=[0,0];TT={}
+Ab=Exception
+def nm(s):return"abcdefgh"[(s&3)*2+(s>>2&1)]+str(s//4+1)
 def parse(p):
  b=w=k=0
  for i,ch in enumerate(p[:32]):
@@ -26,7 +24,7 @@ def parse(p):
    if ch in'bB':b|=m
    else:w|=m
    if ch.isupper():k|=m
- return b,w,k,0 if p[33]=='b' else 1
+ return b,w,k,p[33]!='b'
 def ev0(b,w,k):
  s=0
  for bits,tb,sg in((b&~k,PM,1),(b&k,PK,1),(w&~k,PM,-1),(w&k,PK,-1)):
@@ -39,12 +37,12 @@ def jmps(b,w,k,sd,s,path,cm,out):
  if AD[s]&foe:
   for o,l in JM[s]:
    if((foe>>o)&1) and not((occ>>l)&1):
-    if not kg and((sd==0 and(l>>2)<(s>>2))or(sd==1 and(l>>2)>(s>>2))):continue
-    f=1;nb=b;nw=w;nk=k
+    if not kg and((l<s)if sd==0 else(l>s)):continue
+    f=1;nb=b;nw=w;nk=k&~(1<<o)
     if sd==0:nb^=(1<<s)|(1<<l);nw&=~(1<<o)
     else:nw^=(1<<s)|(1<<l);nb&=~(1<<o)
     if kg:nk^=(1<<s)|(1<<l)
-    if not kg and((sd==0 and l>=28)or(sd==1 and l<4)):out.append((path+(l,),cm|(1<<o)));continue
+    if not kg and(l>=28 if sd==0 else l<4):out.append((path+(l,),cm|(1<<o)));continue
     jmps(nb,nw,nk,sd,l,path+(l,),cm|(1<<o),out)
  if not f and len(path)>1:out.append((path,cm))
 def gen(b,w,k,sd):
@@ -60,14 +58,17 @@ def gen(b,w,k,sd):
  return r
 def apply(b,w,k,sc,sd,p,c):
  a=p[0];z=p[-1];o=b if sd==0 else w;f=w if sd==0 else b;x=31 if sd else 0
- o^=(1<<a)|(1<<z);f&=~c;wk=(k>>a)&1
- if wk:k^=(1<<a)|(1<<z);d=PK[z^x]-PK[a^x]
- elif(sd==0 and z>=28)or(sd==1 and z<4):k|=1<<z;d=200+PK[z^x]-PM[a^x]
+ wk=(k>>a)&1;cr=z>=28 if sd==0 else z<4
+ if wk:d=PK[z^x]-PK[a^x]
+ elif cr:d=200+PK[z^x]-PM[a^x]
  else:d=PM[z^x]-PM[a^x]
  sc+=d if sd==0 else -d;m=c
  while m:
   q=(m&-m).bit_length()-1;m&=m-1;qq=q^31^x
   v=300+PK[qq] if(k>>q)&1 else 100+PM[qq];sc+=v if sd==0 else -v
+ o^=(1<<a)|(1<<z);f&=~c;k&=~c
+ if wk:k^=(1<<a)|(1<<z)
+ elif cr:k|=1<<z
  return(o,f,k,sc)if sd==0 else(f,o,k,sc)
 def ord(ms,bm):
  if bm:
@@ -76,15 +77,13 @@ def ord(ms,bm):
  return ms
 def srch(b,w,k,sc,sd,d,al,be,pl):
  N[0]+=1
- if N[0]>CAP:raise Ab
+ if N[0]>N[1]:raise Ab
  if d==0:return sc if sd==0 else -sc
  ms=gen(b,w,k,sd)
  if not ms:return -90000+pl
  key=b|(w<<32)|(k<<64)|(sd<<96);e=TT.get(key);bm=None
  if e and e[0]>=d:
-  if e[1]==0:return e[2]
-  if e[1]==1 and e[2]>=be:return e[2]
-  if e[1]==2 and e[2]<=al:return e[2]
+  if e[1]==0 or(e[1]==1 and e[2]>=be)or(e[1]==2 and e[2]<=al):return e[2]
   bm=e[3]
  ms=ord(ms,bm);ao=al;bv=-100000;bp=None
  for p,c in ms:
@@ -95,17 +94,21 @@ def srch(b,w,k,sc,sd,d,al,be,pl):
   if al>=be:break
  TT[key]=(d,0 if ao<bv<be else 1 if bv>=be else 2,bv,bp)
  return bv
-def root(b,w,k,sc,sd):
+def root(b,w,k,sc,sd,gi):
  ms=gen(b,w,k,sd)
  if len(ms)==1:return ms[0][0]
  key=b|(w<<32)|(k<<64)|(sd<<96);e=TT.get(key)
  ms=ord(ms,e[3] if e else None)
- bv=-100000;bp=ms[0][0];N[0]=0
- for p,c in ms:
-  nb,nw,nk,ns=apply(b,w,k,sc,sd,p,c)
-  try:v=-srch(nb,nw,nk,ns,1-sd,DEP-1,-100000,100000,1)
-  except Ab:v=ns if sd==0 else -ns
-  if v>bv:bv=v;bp=p
+ bp=ms[0][0];m=100-(gi-1)//6*15
+ for d,cp in((4,4),(6,8),(8,16),(10,24)):
+  N[0]=0;N[1]=cp*10*m;bv=-100000;bmp=bp
+  try:
+   for p,c in ms:
+    nb,nw,nk,ns=apply(b,w,k,sc,sd,p,c)
+    v=-srch(nb,nw,nk,ns,1-sd,d-1,-100000,100000,1)
+    if v>bv:bv=v;bmp=p
+  except Ab:break
+  bp=bmp
  return bp
 def post(p,body):
  r=u.Request(E+p,data=json.dumps(body).encode())
@@ -118,7 +121,7 @@ def main():
   if g.get("status")=="done":break
   while g.get("status")=="your_move":
    gn=g["game"];lm=g["legal_moves"]
-   b,w,k,sd=parse(g["position"]);p=root(b,w,k,ev0(b,w,k),sd)
+   b,w,k,sd=parse(g["position"]);p=root(b,w,k,ev0(b,w,k),sd,gn)
    g=post("/move",{"game":gn,"move":"".join(nm(s) for s in p)})
    if g.get("status")=="error":g=post("/move",{"game":gn,"move":lm[0]})
 main()
